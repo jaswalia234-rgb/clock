@@ -75,13 +75,14 @@
   .tabs button { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: var(--tile); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; opacity: .55; }
   .tabs button.on { opacity: 1; }
   .cells { flex: 1; min-height: 0; display: grid; gap: 12px; }
-  .cells.top { grid-template-columns: 2fr 1fr 1fr; }
+  .cells.top { grid-template-columns: 1fr 1fr 2fr; }
   .cells.two { grid-template-columns: 1fr 1fr; }
-  .cells.two.wide { grid-template-columns: 2fr 1fr; }
+  .cells.two.wide { grid-template-columns: 1fr 2fr; }
   .cells > .tile { min-height: 0; }
   .strip { display: none; }
   @media (max-width: 620px) {
-    .cells.top { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    .cells.top { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .cells.top .strip { order: -1; }
     .cells.top .clock, .cells.top .weather { display: none; }
     .strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-radius: 18px; background: var(--tile); }
     .strip .tm { font-size: 22px; font-weight: 600; }
@@ -97,10 +98,10 @@
 <script>
 /* ============================================================
    home.html — the embeds on your Notion home page
-   ?w=top      next up + clock + weather   (one row)
+   ?w=top      clock + weather + next up   (one row)
    ?w=middle   today + habits              (one row, tabs on phone)
    ?w=bottom   coming up + catch-up        (one row, tabs on phone)
-   ?w=page&t=self&cat=self   a page's own to-dos + clock, in that page's colour
+   ?w=page&t=self&cat=self   clock + that page's to-dos, in that page's colour
    (single ones still work too: ?w=clock, ?w=weather, ?w=today …)
    ============================================================ */
 const params = new URLSearchParams(location.search);
@@ -352,7 +353,8 @@ const W = {
   upcoming: { cls: '',        draw: drawUpcoming, every: 10 * 60e3, data: true, tab: 'coming up' },
   catchup:  { cls: '',        draw: drawCatch,    every: 10 * 60e3, data: true, tab: 'catch-up' },
 };
-const ROWS = { top: ['next', 'clock', 'weather'], middle: ['today', 'habits'], bottom: ['upcoming', 'catchup'], page: ['today', 'clock'] };
+// order on every page: time, then weather (home only), then everything else
+const ROWS = { top: ['clock', 'weather', 'next'], middle: ['today', 'habits'], bottom: ['upcoming', 'catchup'], page: ['clock', 'today'] };
 let timers = [];
 function start() {
   timers.forEach(clearInterval); timers = [];
@@ -362,10 +364,11 @@ function start() {
   document.body.classList.toggle('rowmode', isRow);
   if (isRow) {
     const two = parts.length === 2;
+    const first = which === 'page' ? 1 : 0;   // on a phone, page rows open on the to-do tab
     root.innerHTML = `<div class="rowwrap">
-      ${two ? `<div class="tabs">${parts.map((p, i) => `<button data-act="tab" data-i="${i}" class="${i ? '' : 'on'}">${W[p].tab}</button>`).join('')}</div>` : ''}
+      ${two ? `<div class="tabs">${parts.map((p, i) => `<button data-act="tab" data-i="${i}" class="${i === first ? 'on' : ''}">${W[p].tab}</button>`).join('')}</div>` : ''}
       <div class="cells ${two ? 'two' : 'top'} ${which === 'page' ? 'wide' : ''}">
-        ${parts.map((p, i) => `<div class="tile ${W[p].cls} ${i ? '' : 'show'}" id="w-${p}"></div>`).join('')}
+        ${parts.map((p, i) => `<div class="tile ${W[p].cls} ${i === first ? 'show' : ''}" id="w-${p}"></div>`).join('')}
         ${which === 'top' ? `<div class="strip"><span id="strip-time"></span><span id="strip-weather" style="display:flex;align-items:center;gap:8px"></span></div>` : ''}
       </div></div>`;
   } else {
