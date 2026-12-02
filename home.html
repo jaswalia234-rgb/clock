@@ -8,12 +8,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
 <style>
   /* the colours from your clock and weather */
-  :root { --tile: #c9dcef; --soft: #e4eef8; --ink: #1f3f66; }
+  :root { --tile: #c9dcef; --soft: #e4eef8; --ink: #1f3f66; --row: rgba(255,255,255,0.45); --rowdone: #ffffff; --btnfg: #ffffff; }
   /* page colours: add &t=self (or uni, career, tutoring) to the address */
-  body.t-self     { --tile: #f2d3de; --soft: #fae9ef; --ink: #7a2f4a; }
-  body.t-uni      { --tile: #e5d5ca; --soft: #f3ebe5; --ink: #5c3b28; }
-  body.t-career   { --tile: #c9dcef; --soft: #e4eef8; --ink: #1f3f66; }
-  body.t-tutoring { --tile: #dcd3ee; --soft: #eee9f7; --ink: #47366e; }
+  body.t-self     { --tile: #c0959e; --soft: #cfabb2; --ink: #45232c; --row: rgba(255,255,255,0.29); --rowdone: rgba(255,255,255,0.54); --btnfg: #fff7f8; }
+  /* dark ones: navy for career, mocha brown for uni */
+  body.t-uni      { --tile: #5a3d33; --soft: #6e4f44; --ink: #f6e9e2; --row: rgba(255,255,255,0.09); --rowdone: rgba(255,255,255,0.22); --btnfg: #5a3d33; }
+  body.t-career   { --tile: #1e3354; --soft: #2c456c; --ink: #e8eef8; --row: rgba(255,255,255,0.08); --rowdone: rgba(255,255,255,0.2); --btnfg: #1e3354; }
+  body.t-tutoring { --tile: #584c6c; --soft: #6a5e80; --ink: #f0ebf7; --row: rgba(255,255,255,0.09); --rowdone: rgba(255,255,255,0.22); --btnfg: #584c6c; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: transparent; }
   body {
@@ -45,9 +46,9 @@
   .list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-top: 10px; scrollbar-width: none; }
   .list::-webkit-scrollbar { display: none; }
   .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border: 0; border-radius: 12px;
-         background: rgba(255,255,255,0.45); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+         background: var(--row); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
   .row .dot { flex: 0 0 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink); }
-  .row.done { background: #fff; opacity: 0.7; }
+  .row.done { background: var(--rowdone); opacity: 0.7; }
   .row.done .dot { background: var(--ink); }
   .row.done .t { text-decoration: line-through; }
   .t { font-size: 14px; font-weight: 500; line-height: 1.25; }
@@ -59,10 +60,10 @@
   .add { display: flex; gap: 6px; margin-top: 8px; }
   .add input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; }
   .add input::placeholder { color: var(--ink); opacity: 0.6; }
-  .btn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--ink); color: var(--btnfg); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   .more { margin-top: 6px; font: inherit; font-size: 12px; font-weight: 600; background: none; border: 0; color: var(--ink); padding: 4px 0; text-align: left; cursor: pointer; }
   .daylab { margin: 10px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-  .item { padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,0.5); }
+  .item { padding: 7px 10px; border-radius: 12px; background: var(--row); }
   .next .big { font-family: "Newsreader", Georgia, serif; font-size: clamp(20px, 7vw, 30px); font-weight: 600; line-height: 1.1; margin-top: 6px; }
   .next .foot { margin-top: auto; padding: 9px 12px; border-radius: 12px; background: var(--soft); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: 13px; }
   .keyform { margin: auto 0; display: flex; flex-direction: column; gap: 8px; }
@@ -252,11 +253,10 @@ function paintTodos() {
         <span><span class="t">${esc(t.task)}</span><br><span class="s">${esc(t.category || '')}${isOld ? ' · from ' + shortDate(t.date) : ''}</span></span>
       </button>${isOld && !t.done ? `<button class="mini" data-id="${t.id}" data-act="move" title="move to today">today</button>` : ''}</div>`;
   el.innerHTML = `
-    <div class="head"><span class="title">${CAT ? esc(CAT) + ' to-do' : 'today'}</span><span class="count">${now.filter((t) => !t.done).length} left</span></div>
+    <div class="head"><span class="title">${CAT ? esc(CAT) + ' to-do' : 'today'}</span><span class="count">${now.filter((t) => !t.done).length} today · ${old.filter((t) => !t.done).length} earlier</span></div>
     <div class="list">
       ${now.length ? now.map((t) => row(t)).join('') : '<span class="s" style="padding:6px 2px">Nothing set for today yet.</span>'}
-      ${old.length ? `<button class="more" data-act="old">${T.showOld ? 'hide' : '+'} ${old.filter((t) => !t.done).length} older to-dos</button>` : ''}
-      ${T.showOld ? old.map((t) => row(t, true)).join('') : ''}
+      ${old.length ? `<div class="daylab" style="margin-top:10px">earlier · ${old.filter((t) => !t.done).length}</div>${old.map((t) => row(t, true)).join('')}` : ''}
     </div>
     <form class="add" id="af"><input id="ain" placeholder="add something for today" aria-label="new to-do" autocomplete="off"><button class="btn">add</button></form>`;
   document.getElementById('af').onsubmit = addTodo;
