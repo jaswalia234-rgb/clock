@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>home widgets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+  /* the colours from your clock and weather */
+  :root { --tile: #c9dcef; --soft: #e4eef8; --ink: #1f3f66; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: var(--ink); -webkit-font-smoothing: antialiased; padding: 4px;
+  }
+  .tile { height: 100%; border-radius: 18px; background: var(--tile); padding: 16px 18px; display: flex; flex-direction: column; overflow: hidden; }
+  .serif { font-family: "Newsreader", Georgia, serif; }
+  .label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .pill { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; padding: 4px 11px; border-radius: 999px; background: var(--soft); }
+
+  /* clock */
+  .clock { align-items: center; justify-content: center; gap: 8px; }
+  .clock svg { width: min(58%, 120px); height: auto; }
+  .clock .time { font-size: 22px; font-weight: 600; line-height: 1; }
+
+  /* weather */
+  .weather { justify-content: space-between; gap: 8px; }
+  .weather .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .weather .temp { font-size: 42px; font-weight: 600; line-height: 1; }
+  .weather .desc { font-size: 13px; margin-top: 4px; }
+  .weather .pill { align-self: flex-start; letter-spacing: 0; font-size: 12px; font-weight: 600; }
+  .muted { opacity: 0.75; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="app" class="tile"></div>
+<script>
+// Which widget to show comes from the address: home.html?w=clock or home.html?w=weather
+const which = new URLSearchParams(location.search).get('w') || 'clock';
+const app = document.getElementById('app');
+const pad = (n) => String(n).padStart(2, '0');
+const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+/* ---------- clock ---------- */
+function drawClock() {
+  const now = new Date();
+  const hr = ((now.getHours() % 12) + now.getMinutes() / 60) * 30 * Math.PI / 180;
+  const mn = (now.getMinutes() + now.getSeconds() / 60) * 6 * Math.PI / 180;
+  let dots = '';
+  for (let i = 0; i < 12; i++) {
+    const a = i * 30 * Math.PI / 180;
+    dots += `<circle cx="${50 + 39 * Math.sin(a)}" cy="${50 - 39 * Math.cos(a)}" r="1.8" fill="currentColor" opacity="0.45"/>`;
+  }
+  app.className = 'tile clock';
+  app.innerHTML = `
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="46" fill="var(--soft)"/>
+      ${dots}
+      <line x1="50" y1="50" x2="${50 + 22 * Math.sin(hr)}" y2="${50 - 22 * Math.cos(hr)}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      <line x1="50" y1="50" x2="${50 + 32 * Math.sin(mn)}" y2="${50 - 32 * Math.cos(mn)}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="50" cy="50" r="3.5" fill="currentColor"/>
+    </svg>
+    <span class="time serif">${pad(now.getHours())}:${pad(now.getMinutes())}</span>
+    <span class="pill">${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}</span>`;
+}
+
+/* ---------- weather (Open-Meteo: free, no key needed) ---------- */
+const ICONS = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  cloud: '<path d="M7 18a4 4 0 1 1 .6-7.95A5 5 0 0 1 17 9a4 4 0 0 1 0 9z"/>',
+  rain: '<path d="M7 16a4 4 0 1 1 .6-7.95A5 5 0 0 1 17 7a4 4 0 0 1 0 9zM8 19l-1 2M12 19l-1 2M16 19l-1 2"/>',
+  snow: '<path d="M7 16a4 4 0 1 1 .6-7.95A5 5 0 0 1 17 7a4 4 0 0 1 0 9zM8 20h.01M12 20h.01M16 20h.01"/>',
+  fog: '<path d="M4 9h16M4 13h16M6 17h12"/>',
+  storm: '<path d="M7 16a4 4 0 1 1 .6-7.95A5 5 0 0 1 17 7a4 4 0 0 1 0 9zM12 15l-2 4h3l-2 4"/>',
+};
+function describe(code) {
+  if (code === 0) return ['clear', 'sun'];
+  if (code <= 2) return ['partly cloudy', 'cloud'];
+  if (code === 3) return ['cloudy', 'cloud'];
+  if (code <= 48) return ['foggy', 'fog'];
+  if (code <= 67 || (code >= 80 && code <= 82)) return ['rain', 'rain'];
+  if (code <= 77 || code === 85 || code === 86) return ['snow', 'snow'];
+  return ['thunder', 'storm'];
+}
+function tipFor(hi, rainChance) {
+  if (rainChance >= 50) return 'take an umbrella';
+  if (hi <= 5) return 'big coat day';
+  if (hi <= 12) return 'bring a jacket';
+  if (hi <= 18) return 'light layers';
+  return 'lovely out, enjoy it';
+}
+async function drawWeather() {
+  app.className = 'tile weather';
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=51.5072&longitude=-0.1276'
+      + '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      + '&timezone=Europe%2FLondon&forecast_days=1';
+    const d = await (await fetch(url)).json();
+    const t = Math.round(d.current.temperature_2m);
+    const hi = Math.round(d.daily.temperature_2m_max[0]);
+    const lo = Math.round(d.daily.temperature_2m_min[0]);
+    const rain = d.daily.precipitation_probability_max[0] ?? 0;
+    const [words, icon] = describe(d.current.weather_code);
+    app.innerHTML = `
+      <div class="top">
+        <span class="label">London</span>
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[icon]}</svg>
+      </div>
+      <div>
+        <div class="temp serif">${t}°</div>
+        <div class="desc">${words} · high ${hi}° low ${lo}°</div>
+      </div>
+      <span class="pill">${tipFor(hi, rain)}</span>`;
+  } catch (e) {
+    app.innerHTML = `<span class="label">London</span><span class="muted" style="margin-top:auto">Couldn’t load the weather. It’ll try again soon.</span>`;
+  }
+}
+
+if (which === 'weather') { drawWeather(); setInterval(drawWeather, 15 * 60 * 1000); }
+else { drawClock(); setInterval(drawClock, 15 * 1000); }
+</script>
+</body>
+</html>
