@@ -9,6 +9,11 @@
 <style>
   /* the colours from your clock and weather */
   :root { --tile: #c9dcef; --soft: #e4eef8; --ink: #1f3f66; }
+  /* page colours: add &t=self (or uni, career, tutoring) to the address */
+  body.t-self     { --tile: #f2d3de; --soft: #fae9ef; --ink: #7a2f4a; }
+  body.t-uni      { --tile: #e5d5ca; --soft: #f3ebe5; --ink: #5c3b28; }
+  body.t-career   { --tile: #c9dcef; --soft: #e4eef8; --ink: #1f3f66; }
+  body.t-tutoring { --tile: #dcd3ee; --soft: #eee9f7; --ink: #47366e; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: transparent; }
   body {
@@ -72,6 +77,7 @@
   .cells { flex: 1; min-height: 0; display: grid; gap: 12px; }
   .cells.top { grid-template-columns: 2fr 1fr 1fr; }
   .cells.two { grid-template-columns: 1fr 1fr; }
+  .cells.two.wide { grid-template-columns: 2fr 1fr; }
   .cells > .tile { min-height: 0; }
   .strip { display: none; }
   @media (max-width: 620px) {
@@ -80,7 +86,7 @@
     .strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-radius: 18px; background: var(--tile); }
     .strip .tm { font-size: 22px; font-weight: 600; }
     .tabs { display: flex; }
-    .cells.two { grid-template-columns: 1fr; }
+    .cells.two, .cells.two.wide { grid-template-columns: 1fr; }
     .cells.two > .tile:not(.show) { display: none; }
   }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -94,9 +100,13 @@
    ?w=top      next up + clock + weather   (one row)
    ?w=middle   today + habits              (one row, tabs on phone)
    ?w=bottom   coming up + catch-up        (one row, tabs on phone)
+   ?w=page&t=self&cat=self   a page's own to-dos + clock, in that page's colour
    (single ones still work too: ?w=clock, ?w=weather, ?w=today …)
    ============================================================ */
-const which = new URLSearchParams(location.search).get('w') || 'clock';
+const params = new URLSearchParams(location.search);
+const which = params.get('w') || 'clock';
+const CAT = params.get('cat') || '';          // e.g. &cat=self → only self to-dos
+if (params.get('t')) document.body.classList.add('t-' + params.get('t'));
 const root = document.getElementById('root');
 const HELPER = 'https://home-helper.jaswalia234.workers.dev';
 const LEAVE_MINUTES = 45;   // how long before a class "leave by" is
@@ -234,13 +244,14 @@ async function drawNext(el) {
 const T = { el: null, list: [], today: '', showOld: false };
 function paintTodos() {
   const el = T.el; if (!el) return;
-  const now = T.list.filter((t) => t.date === T.today), old = T.list.filter((t) => t.date && t.date < T.today);
+  const mine = CAT ? T.list.filter((t) => t.category === CAT) : T.list;
+  const now = mine.filter((t) => t.date === T.today), old = mine.filter((t) => t.date && t.date < T.today);
   const row = (t, isOld) => `<div style="display:flex;gap:6px;align-items:center">
       <button class="row ${t.done ? 'done' : ''}" data-id="${t.id}" data-act="tick"><span class="dot"></span>
         <span><span class="t">${esc(t.task)}</span><br><span class="s">${esc(t.category || '')}${isOld ? ' · from ' + shortDate(t.date) : ''}</span></span>
       </button>${isOld && !t.done ? `<button class="mini" data-id="${t.id}" data-act="move" title="move to today">today</button>` : ''}</div>`;
   el.innerHTML = `
-    <div class="head"><span class="title">today</span><span class="count">${now.filter((t) => !t.done).length} left</span></div>
+    <div class="head"><span class="title">${CAT ? esc(CAT) + ' to-do' : 'today'}</span><span class="count">${now.filter((t) => !t.done).length} left</span></div>
     <div class="list">
       ${now.length ? now.map((t) => row(t)).join('') : '<span class="s" style="padding:6px 2px">Nothing set for today yet.</span>'}
       ${old.length ? `<button class="more" data-act="old">${T.showOld ? 'hide' : '+'} ${old.filter((t) => !t.done).length} older to-dos</button>` : ''}
@@ -257,9 +268,9 @@ async function drawToday(el) {
 async function addTodo(e) {
   e.preventDefault();
   const v = document.getElementById('ain').value.trim(); if (!v) return;
-  const tmp = { id: 'tmp', task: v, category: 'self', date: T.today, done: false };
+  const tmp = { id: 'tmp', task: v, category: CAT || 'self', date: T.today, done: false };
   T.list.push(tmp); paintTodos();
-  try { tmp.id = (await api('/todo/new', { task: v })).id; paintTodos(); }
+  try { tmp.id = (await api('/todo/new', { task: v, category: CAT || 'self' })).id; paintTodos(); }
   catch (err) { T.list = T.list.filter((t) => t !== tmp); paintTodos(); }
 }
 
@@ -333,15 +344,15 @@ document.addEventListener('click', async (e) => {
 
 /* ---------- building the page ---------- */
 const W = {
-  clock:    { cls: 'clock',   draw: drawClock,    every: 15e3 },
+  clock:    { cls: 'clock',   draw: drawClock,    every: 15e3, tab: 'time' },
   weather:  { cls: 'weather', draw: drawWeather,  every: 15 * 60e3 },
   next:     { cls: 'next',    draw: drawNext,     every: 60e3, data: true },
-  today:    { cls: '',        draw: drawToday,    every: 5 * 60e3, data: true, tab: 'today' },
+  today:    { cls: '',        draw: drawToday,    every: 5 * 60e3, data: true, tab: CAT ? 'to-do' : 'today' },
   habits:   { cls: '',        draw: drawHabits,   every: 5 * 60e3, data: true, tab: 'habits' },
   upcoming: { cls: '',        draw: drawUpcoming, every: 10 * 60e3, data: true, tab: 'coming up' },
   catchup:  { cls: '',        draw: drawCatch,    every: 10 * 60e3, data: true, tab: 'catch-up' },
 };
-const ROWS = { top: ['next', 'clock', 'weather'], middle: ['today', 'habits'], bottom: ['upcoming', 'catchup'] };
+const ROWS = { top: ['next', 'clock', 'weather'], middle: ['today', 'habits'], bottom: ['upcoming', 'catchup'], page: ['today', 'clock'] };
 let timers = [];
 function start() {
   timers.forEach(clearInterval); timers = [];
@@ -353,7 +364,7 @@ function start() {
     const two = parts.length === 2;
     root.innerHTML = `<div class="rowwrap">
       ${two ? `<div class="tabs">${parts.map((p, i) => `<button data-act="tab" data-i="${i}" class="${i ? '' : 'on'}">${W[p].tab}</button>`).join('')}</div>` : ''}
-      <div class="cells ${two ? 'two' : 'top'}">
+      <div class="cells ${two ? 'two' : 'top'} ${which === 'page' ? 'wide' : ''}">
         ${parts.map((p, i) => `<div class="tile ${W[p].cls} ${i ? '' : 'show'}" id="w-${p}"></div>`).join('')}
         ${which === 'top' ? `<div class="strip"><span id="strip-time"></span><span id="strip-weather" style="display:flex;align-items:center;gap:8px"></span></div>` : ''}
       </div></div>`;
